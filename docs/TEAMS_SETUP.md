@@ -49,3 +49,14 @@ Until then, use "Run workflow" by hand, or the **Sync now** button.
 
 Phase 1 is done when every row has a quote, "Open in Gmail" finds the message,
 and the same client email in several inboxes shows once.
+
+## 6. Phase 2: database migration and pilots on another domain
+1. Staging SQL Editor: run `web/supabase/004_teams_phase2.sql` (adds send times for the
+   reply-time alert and the `audit_exported` action; safe to re-run).
+2. An **Internal** OAuth client works only inside getowed.online. For a design partner (or a second
+   Workspace you admin) the `owed-teams-internal` project's **Audience** must be **External**, with
+   publishing status **In production** (unverified). Do not leave it in "Testing": test-mode
+   refresh tokens expire after 7 days. This is a change to a Google project, so make it yourself.
+3. Send the partner's admin `docs/PILOT_ADMIN_SETUP.md` with the client ID filled in.
+4. Security scans: add the repo secret `VERCEL_BYPASS` if it isn't there, then run
+   **Actions → ZAP baseline** with the Teams preview URL (the workflow appears once it is on `main`).
