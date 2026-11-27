@@ -13,6 +13,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { logSafe } from '@/lib/api';
 import { encryptSecret } from '@/lib/crypto';
 import { env } from '@/lib/env';
 import { googleClient, isTeamsState, OAUTH_COOKIE, OAUTH_COOKIE_PATH, readAttempt } from '@/lib/oauth';
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
       });
     } catch (caught) {
       if (caught instanceof TeamsSignInError) return fail(caught.message);
-      console.error('[auth] connecting the team mailbox failed:', caught);
+      console.error('[auth] connecting the team mailbox failed:', logSafe(caught));
       return fail('Your mailbox could not be connected. Please try again.');
     }
     return finish('/teams');
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
         );
     } catch (caught) {
       // Sign-in still succeeds; the app will report Gmail as not connected.
-      console.error('[auth] could not store Google credentials:', caught);
+      console.error('[auth] could not store Google credentials:', logSafe(caught));
     }
   }
 

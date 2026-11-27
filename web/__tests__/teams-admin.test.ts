@@ -41,3 +41,13 @@ describe('toCsv', () => {
     expect(toCsv([['=HYPERLINK("x")', '+1', '-2', '@SUM(A1)']])).toBe(`"'=HYPERLINK(""x"")",'+1,'-2,'@SUM(A1)\r\n`);
   });
 });
+
+describe('logSafe', () => {
+  it('keeps the message and drops fields that can quote a row', async () => {
+    const { logSafe } = await import('@/lib/api');
+    const pg = { message: 'new row violates check constraint', details: 'Failing row contains (I will send the deck)' };
+    expect(logSafe(pg)).toBe('new row violates check constraint');
+    expect(logSafe(new Error('boom'))).toContain('boom');
+    expect(logSafe(42)).toBe('non-Error thrown');
+  });
+});

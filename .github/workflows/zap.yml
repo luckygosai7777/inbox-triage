@@ -1,0 +1,40 @@
+# OWASP ZAP baseline scan of a deployed Owed (CASA preparation). Run by hand:
+# Actions -> ZAP baseline -> Run workflow, with the URL to scan (staging, never
+# a site you don't own). Passive scan only: it spiders and inspects responses,
+# it does not attack. The report is attached to the run as an artifact.
+#
+# Vercel Preview URLs are protected; set the VERCEL_BYPASS repo secret
+# ("Protection Bypass for Automation") and every request carries it.
+# Note: GitHub lists a workflow_dispatch workflow only once this file is on the
+# default branch.
+name: ZAP baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Site to scan, e.g. https://inbox-triage-git-teams-lucky-01ea.vercel.app'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZAP baseline
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: ${{ inputs.url }}
+          allow_issue_writing: false
+          fail_action: false
+          cmd_options: >-
+            -z "-config replacer.full_list(0).description=vercel-bypass
+            -config replacer.full_list(0).enabled=true
+            -config replacer.full_list(0).matchtype=REQ_HEADER
+            -config replacer.full_list(0).matchstr=x-vercel-protection-bypass
+            -config replacer.full_list(0).regex=false
+            -config replacer.full_list(0).replacement=${{ secrets.VERCEL_BYPASS }}"

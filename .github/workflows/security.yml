@@ -1,0 +1,31 @@
+# Dependency vulnerability scan (CASA preparation). Fails on high or critical
+# advisories in what ships to production; dev-only tooling is reported, not failed.
+name: Security
+
+on:
+  push:
+    branches: [main, teams]
+  pull_request:
+  schedule:
+    - cron: '0 3 * * 1' # weekly, Monday 03:00 UTC: new advisories land without new commits
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Production dependencies (fails on high)
+        run: npm audit --omit=dev --audit-level=high
+      - name: All dependencies (report only)
+        run: npm audit || true

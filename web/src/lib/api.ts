@@ -160,8 +160,10 @@ export function route<T = unknown>(
         );
       }
       // Log the detail, return a generic message. Database errors name tables
-      // and columns; stack traces name library versions.
-      console.error('[api]', req.method, req.nextUrl.pathname, error);
+      // and columns; stack traces name library versions. Message and stack
+      // only: a database error object's `details` can quote the failing row,
+      // and rows hold quoted email sentences.
+      console.error('[api]', req.method, req.nextUrl.pathname, logSafe(error));
       return NextResponse.json({ error: 'Something went wrong' }, { status: 500 });
     }
   };
@@ -172,4 +174,11 @@ export function must<T>(result: { data: T | null; error: { message: string } | n
   if (result.error) throw new HttpError(500, result.error.message);
   if (result.data === null) throw new HttpError(404, 'Not found');
   return result.data;
+}
+
+/** An error as a log line: its stack (or message), never the object's other fields. */
+export function logSafe(error: unknown): string {
+  if (error instanceof Error) return error.stack ?? error.message;
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' ? message : 'non-Error thrown';
 }
