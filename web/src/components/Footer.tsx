@@ -21,6 +21,7 @@ export default function Footer() {
         <div className="footer-col">
           <span className="label">Product</span>
           <Link href="/pricing">Pricing</Link>
+          <Link href="/for-teams">For teams</Link>
           <Link href="/login">Sign in</Link>
         </div>
 
