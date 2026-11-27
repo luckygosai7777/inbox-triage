@@ -135,7 +135,7 @@ function Frame({ current, children }: { current: Parameters<typeof TeamsNav>[0][
   );
 }
 
-function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange: () => void }) {
+function RowCard({ row, ledger, onChange, readOnly }: { row: Row; ledger: Ledger; onChange: () => void; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -174,7 +174,7 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
         {row.status !== 'open' ? ` · ${row.status}` : ''}
       </div>
       <blockquote className="evidence" style={{ margin: '8px 0' }}>“{row.source_quote}”</blockquote>
-      <div className="row wrap gap-8">
+      {!readOnly && <div className="row wrap gap-8">
         <a className="btn btn-xs" href={row.link} target="_blank" rel="noopener noreferrer">
           Open in Gmail
         </a>
@@ -218,7 +218,7 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
             </button>
           </span>
         )}
-      </div>
+      </div>}
       {drafting && (
         <div className="mt-8">
           <label className="label" htmlFor={`draft-${row.id}`}>Your reply. It is saved to your Gmail drafts; you send it from Gmail.</label>
@@ -255,9 +255,40 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
   );
 }
 
-function Rows({ rows, ledger, onChange }: { rows: Row[]; ledger: Ledger; onChange: () => void }) {
+function Rows({ rows, ledger, onChange, readOnly }: { rows: Row[]; ledger: Ledger; onChange: () => void; readOnly?: boolean }) {
   if (!rows.length) return <p className="small muted">Nothing here.</p>;
-  return <div className="ledger-slips">{rows.map((r) => <RowCard key={r.id} row={r} ledger={ledger} onChange={onChange} />)}</div>;
+  return (
+    <div className="ledger-slips">
+      {rows.map((r) => (
+        <RowCard key={r.id} row={r} ledger={ledger} onChange={onChange} readOnly={readOnly} />
+      ))}
+    </div>
+  );
+}
+
+/** "What can my manager see about me?", answered with the rows themselves, not a description. */
+function ManagerView({ shared, ledger, onChange }: { shared: boolean; ledger: Ledger | null; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!shared) {
+    return <p className="tiny muted mt-8">Right now managers see nothing from your mailbox.</p>;
+  }
+  const visible = (ledger?.rows ?? []).filter((r) => r.fromMyMailbox && r.status === 'open');
+  return (
+    <div className="mt-8">
+      <p className="tiny muted">
+        Managers can see {visible.length} open row{visible.length === 1 ? '' : 's'} from your mailbox. Each time a
+        manager opens the team views it is written to the audit log.{' '}
+        <button type="button" className="btn btn-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Show exactly what they see'}
+        </button>
+      </p>
+      {open && ledger && (
+        <div className="mt-12">
+          <Rows rows={visible} ledger={ledger} onChange={onChange} readOnly />
+        </div>
+      )}
+    </div>
+  );
 }
 
 function NotConnected({ message }: { message: string }) {
@@ -349,6 +380,7 @@ export function TeamsHome() {
                   page for client threads: the one-line summary, the quoted sentence, the client, the deadline and the
                   status. They never see internal mail, full emails, or anything else in your mailbox.
                 </p>
+                <ManagerView shared={box.visible_to_managers} ledger={ledger.data} onChange={reload} />
               </div>
             </div>
           </>
