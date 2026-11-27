@@ -44,7 +44,9 @@ export async function GET(request: NextRequest) {
 
   let tokens;
   try {
-    ({ tokens } = await googleClient(origin).getToken({ code, codeVerifier: verifier }));
+    // The state was matched against our cookie, so which client started this is ours to trust.
+    const teams = env().TEAMS_ENABLED && isTeamsState(params.get('state'));
+    ({ tokens } = await googleClient(origin, teams).getToken({ code, codeVerifier: verifier }));
   } catch (caught) {
     console.error('[auth] Google code exchange failed:', (caught as Error).message);
     return fail('Google sign-in could not be completed. Please try again.');

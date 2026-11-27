@@ -39,6 +39,8 @@ export const GET = route(async ({ user }) => {
     TOKEN_ENCRYPTION_KEY: describe(env.TOKEN_ENCRYPTION_KEY),
     GOOGLE_CLIENT_ID: describe(env.GOOGLE_CLIENT_ID, /\.apps\.googleusercontent\.com$/),
     GOOGLE_CLIENT_SECRET: describe(env.GOOGLE_CLIENT_SECRET, /^GOCSPX-/),
+    TEAMS_GOOGLE_CLIENT_ID: describe(env.TEAMS_GOOGLE_CLIENT_ID, /\.apps\.googleusercontent\.com$/),
+    TEAMS_GOOGLE_CLIENT_SECRET: describe(env.TEAMS_GOOGLE_CLIENT_SECRET, /^GOCSPX-/),
     ANTHROPIC_API_KEY: describe(env.ANTHROPIC_API_KEY),
     GEMINI_API_KEY: describe(env.GEMINI_API_KEY, /^AIza/),
     CRON_SECRET: describe(env.CRON_SECRET),

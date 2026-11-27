@@ -17,7 +17,7 @@ import { google } from 'googleapis';
 
 import { extractCommitments } from '@/lib/llm';
 import { decryptSecret } from '@/lib/crypto';
-import { env } from '@/lib/env';
+import { clientCredentials } from '@/lib/oauth';
 import * as parsing from '@/lib/parsing';
 import { adminClient } from '@/lib/supabase';
 
@@ -112,8 +112,8 @@ export async function teamAuth(mailboxId: string) {
     .eq('mailbox_id', mailboxId)
     .maybeSingle();
   if (!token) throw new Error('This mailbox has no Google token. Reconnect it.');
-  const config = env();
-  const auth = new google.auth.OAuth2(config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET);
+  const { id, secret } = clientCredentials(true);
+  const auth = new google.auth.OAuth2(id, secret);
   auth.setCredentials({ refresh_token: decryptSecret(token.refresh_token_enc) });
   return auth;
 }

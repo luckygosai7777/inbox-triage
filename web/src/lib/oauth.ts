@@ -110,7 +110,16 @@ export function authUrl(
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-export function googleClient(origin: string) {
+/** The OAuth client for a flow: Teams uses its own when one is configured. */
+export function clientCredentials(teams = false): { id: string; secret: string } {
   const config = env();
-  return new google.auth.OAuth2(config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, redirectUri(origin));
+  if (teams && config.TEAMS_GOOGLE_CLIENT_ID && config.TEAMS_GOOGLE_CLIENT_SECRET) {
+    return { id: config.TEAMS_GOOGLE_CLIENT_ID, secret: config.TEAMS_GOOGLE_CLIENT_SECRET };
+  }
+  return { id: config.GOOGLE_CLIENT_ID, secret: config.GOOGLE_CLIENT_SECRET };
+}
+
+export function googleClient(origin: string, teams = false) {
+  const { id, secret } = clientCredentials(teams);
+  return new google.auth.OAuth2(id, secret, redirectUri(origin));
 }

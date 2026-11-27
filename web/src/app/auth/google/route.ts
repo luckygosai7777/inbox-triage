@@ -6,16 +6,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/lib/env';
-import { authUrl, GOOGLE_SCOPES, newAttempt, OAUTH_COOKIE, OAUTH_COOKIE_PATH, TEAMS_SCOPES } from '@/lib/oauth';
+import { authUrl, clientCredentials, GOOGLE_SCOPES, newAttempt, OAUTH_COOKIE, OAUTH_COOKIE_PATH, TEAMS_SCOPES } from '@/lib/oauth';
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const config = env();
-  if (!config.GOOGLE_CLIENT_ID || !config.GOOGLE_CLIENT_SECRET) {
-    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent('Google sign-in is not configured.')}`);
-  }
   // ?for=teams connects a team mailbox (Owed for Teams), where it is switched on.
   const teams = config.TEAMS_ENABLED && request.nextUrl.searchParams.get('for') === 'teams';
+  const client = clientCredentials(teams);
+  if (!client.id || !client.secret) {
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent('Google sign-in is not configured.')}`);
+  }
   // Teams does not force the consent screen: after a Workspace admin installs
   // Owed, employees should not be asked again. The callback comes back here
   // with consent=1 only if Google returned no refresh token and none is stored.
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   const attempt = newAttempt(teams, teams && consent);
   const response = NextResponse.redirect(
     authUrl(
-      config.GOOGLE_CLIENT_ID,
+      client.id,
       origin,
       attempt.state,
       attempt.verifier,

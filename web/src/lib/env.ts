@@ -33,6 +33,11 @@ const schema = z.object({
   // --- Google -------------------------------------------------------------
   GOOGLE_CLIENT_ID: trimmed().default(''),
   GOOGLE_CLIENT_SECRET: trimmed().default(''),
+  // Owed for Teams' own OAuth client (its own Cloud project: its own scopes,
+  // homepage and verification). Empty falls back to the client above, which is
+  // how a Teams-only staging deployment runs.
+  TEAMS_GOOGLE_CLIENT_ID: trimmed().default(''),
+  TEAMS_GOOGLE_CLIENT_SECRET: trimmed().default(''),
 
   // --- Claude -------------------------------------------------------------
   ANTHROPIC_API_KEY: trimmed().default(''),
