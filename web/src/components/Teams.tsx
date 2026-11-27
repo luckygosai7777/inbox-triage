@@ -27,9 +27,13 @@ type Row = {
   created_at: string;
   link: string;
   mine: boolean;
+  fromMyMailbox: boolean;
+  /** Business hours an open unanswered ask has waited for any teammate's reply. */
+  reply: { hours: number; overdue: boolean } | null;
 };
 type Ledger = {
   rows: Row[];
+  replyHours: number;
   byClient: {
     clientId: string | null;
     clientName: string;
@@ -38,9 +42,18 @@ type Ledger = {
     oldestLateDays: number | null;
     theyOwe: number;
     unanswered: number;
+    pastReplyTime: number;
     rows: Row[];
   }[];
-  byOwner: { memberId: string | null; name: string; open: number; overdue: number; oldestLateDays: number | null; rows: Row[] }[];
+  byOwner: {
+    memberId: string | null;
+    name: string;
+    open: number;
+    overdue: number;
+    oldestLateDays: number | null;
+    pastReplyTime: number;
+    rows: Row[];
+  }[];
   clients: Record<string, string>;
   members: Record<string, string>;
 };
@@ -148,6 +161,13 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
         <span className="small" style={{ color: due.late ? 'var(--danger)' : 'var(--text-tertiary)', fontWeight: 600 }}>
           {due.text}
         </span>
+        {row.reply && (
+          <span className="small" style={{ color: row.reply.overdue ? 'var(--danger)' : 'var(--text-tertiary)', fontWeight: 600 }}>
+            {row.reply.overdue
+              ? `No reply from anyone for ${row.reply.hours} business hours`
+              : `Waiting ${row.reply.hours} business hour${row.reply.hours === 1 ? '' : 's'}`}
+          </span>
+        )}
       </div>
       <div className="tiny muted mt-4">
         {ledger.clients[row.client_id ?? ''] ?? 'Unknown client'} · {ledger.members[row.owner_member_id ?? ''] ?? 'Unassigned'}
@@ -357,7 +377,8 @@ function ManagerOnly({ me, children }: { me: ReturnType<typeof useLoad<Me>>; chi
     <>
       <p className="tiny muted" style={{ marginBottom: 12 }}>
         Based on {me.data.coverage.visibleToManagers} of {me.data.coverage.members} team mailboxes (only mailboxes whose
-        owners chose to share are included).
+        owners chose to share are included). Reply times count a reply from any of the {me.data.coverage.connected}{' '}
+        connected mailboxes; a reply sent from an unconnected one is invisible to Owed.
       </p>
       {children}
     </>
@@ -384,6 +405,12 @@ export function TeamsClients() {
                   {owners && c.oldestLateDays !== null ? `, oldest ${c.oldestLateDays} days late` : ''}
                   {owners ? ')' : ''} · they owe us {c.theyOwe} · {c.unanswered} unanswered ask{c.unanswered === 1 ? '' : 's'}
                 </span>
+                {c.pastReplyTime > 0 && (
+                  <span className="small" style={{ color: 'var(--danger)', fontWeight: 600 }}>
+                    {' · '}
+                    {c.pastReplyTime} past {ledger.data!.replyHours} business hours
+                  </span>
+                )}
               </button>
               {open === key && ledger.data && <div className="mt-12"><Rows rows={c.rows} ledger={ledger.data} onChange={ledger.reload} /></div>}
             </section>
@@ -412,6 +439,12 @@ export function TeamsOwners() {
                   {': '}{o.open} open · {o.overdue} overdue
                   {o.oldestLateDays !== null ? ` · oldest ${o.oldestLateDays} days late` : ''}
                 </span>
+                {o.pastReplyTime > 0 && (
+                  <span className="small" style={{ color: 'var(--danger)', fontWeight: 600 }}>
+                    {' · '}
+                    {o.pastReplyTime} client ask{o.pastReplyTime === 1 ? '' : 's'} past reply time
+                  </span>
+                )}
               </button>
               {open === key && ledger.data && <div className="mt-12"><Rows rows={o.rows} ledger={ledger.data} onChange={ledger.reload} /></div>}
             </section>

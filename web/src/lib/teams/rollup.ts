@@ -19,7 +19,11 @@ export type TeamRow = {
   client_id: string | null;
   deadline: string | null;
   created_at: string;
+  /** Business-hours wait on an open unanswered ask (lib/teams/sla.ts). */
+  reply?: { hours: number; overdue: boolean } | null;
 };
+
+const pastReply = (rows: TeamRow[]) => rows.filter((r) => r.reply?.overdue).length;
 
 const DAY = 86_400_000;
 
@@ -45,6 +49,7 @@ export type ClientRollup = {
   oldestLateDays: number | null;
   theyOwe: number;
   unanswered: number;
+  pastReplyTime: number;
   rows: TeamRow[];
 };
 
@@ -73,10 +78,14 @@ export function rollupByClient(
         oldestLateDays: oldestLate(group, now),
         theyOwe: group.filter((r) => r.direction === 'they_owe').length,
         unanswered: group.filter((r) => r.direction === 'unanswered_ask').length,
+        pastReplyTime: pastReply(group),
         rows: sorted(group, now),
       };
     })
-    .sort((a, b) => (b.oldestLateDays ?? -1) - (a.oldestLateDays ?? -1) || b.rows.length - a.rows.length);
+    .sort(
+      (a, b) =>
+        (b.oldestLateDays ?? -1) - (a.oldestLateDays ?? -1) || b.pastReplyTime - a.pastReplyTime || b.rows.length - a.rows.length,
+    );
 }
 
 export type OwnerRollup = {
@@ -85,6 +94,7 @@ export type OwnerRollup = {
   open: number;
   overdue: number;
   oldestLateDays: number | null;
+  pastReplyTime: number;
   rows: TeamRow[];
 };
 
@@ -102,7 +112,8 @@ export function rollupByOwner(rows: TeamRow[], members: Map<string, string>, now
       open: group.length,
       overdue: group.filter((r) => lateDays(r.deadline, now) !== null).length,
       oldestLateDays: oldestLate(group, now),
+      pastReplyTime: pastReply(group),
       rows: sorted(group, now),
     }))
-    .sort((a, b) => b.overdue - a.overdue || b.open - a.open);
+    .sort((a, b) => b.overdue + b.pastReplyTime - (a.overdue + a.pastReplyTime) || b.open - a.open);
 }

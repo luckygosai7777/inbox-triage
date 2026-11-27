@@ -8,17 +8,18 @@
 import { route } from '@/lib/api';
 import { audit, memberFor } from '@/lib/teams/context';
 import { rollupByClient, rollupByOwner, type TeamRow } from '@/lib/teams/rollup';
+import { replySettings, replyWait } from '@/lib/teams/sla';
 
 const bare = (messageId: string) => messageId.replace(/^<|>$/g, '');
 
 export const GET = route(async ({ user, db }) => {
   const me = await memberFor(user.id);
-  const [{ data: rows }, { data: clients }, { data: members }, { data: mailboxes }] = await Promise.all([
+  const [{ data: rows }, { data: clients }, { data: members }, { data: mailboxes }, { data: org }] = await Promise.all([
     (db as any)
       .from('ledger_rows')
       .select(
         'id, direction, status, owner_member_id, client_id, mailbox_id, summary, source_quote, source_message_id, ' +
-          'gmail_thread_id, deadline, deadline_phrase, confidence, created_at',
+          'gmail_thread_id, source_sent_at, deadline, deadline_phrase, confidence, created_at',
       )
       .eq('org_id', me.org_id)
       .in('status', ['open', 'done', 'dismissed'])
@@ -27,7 +28,10 @@ export const GET = route(async ({ user, db }) => {
     (db as any).from('clients').select('id, display_name').eq('org_id', me.org_id),
     (db as any).from('members').select('id, name, email').eq('org_id', me.org_id),
     (db as any).from('mailboxes').select('id, email, member_id').eq('org_id', me.org_id),
+    (db as any).from('orgs').select('settings').eq('id', me.org_id).single(),
   ]);
+  const settings = replySettings(org?.settings);
+  const now = new Date();
 
   const mailboxById = new Map((mailboxes ?? []).map((m: any) => [m.id, m]));
   const withLinks = (rows ?? []).map((r: any) => {
@@ -37,7 +41,14 @@ export const GET = route(async ({ user, db }) => {
       box?.member_id === me.id
         ? `https://mail.google.com/mail/u/${encodeURIComponent(box.email)}/#all/${r.gmail_thread_id}`
         : `https://mail.google.com/mail/u/0/#search/rfc822msgid%3A${encodeURIComponent(bare(r.source_message_id))}`;
-    return { ...r, link, mine: r.owner_member_id === me.id };
+    return {
+      ...r,
+      link,
+      mine: r.owner_member_id === me.id,
+      // What a manager sees from MY mailbox: the member's "what they can see about me" view.
+      fromMyMailbox: box?.member_id === me.id,
+      reply: replyWait(r, settings, now),
+    };
   });
 
   const names = {
@@ -50,6 +61,7 @@ export const GET = route(async ({ user, db }) => {
 
   return {
     rows: withLinks,
+    replyHours: settings.reply_hours,
     byClient: manager ? rollupByClient(withLinks as TeamRow[], names) : [],
     byOwner: manager ? rollupByOwner(withLinks as TeamRow[], names.members) : [],
     clients: Object.fromEntries(names.clients),

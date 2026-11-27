@@ -74,3 +74,17 @@ describe('lateDays', () => {
     expect(lateDays(daysAgo(4), now)).toBe(4);
   });
 });
+
+describe('past reply time', () => {
+  it('counts asks past the reply time per client and per owner, and ranks by them', () => {
+    const rows = [
+      row({ client_id: 'globex', direction: 'unanswered_ask', reply: { hours: 30, overdue: true } }),
+      row({ client_id: 'globex', direction: 'unanswered_ask', reply: { hours: 3, overdue: false } }),
+      row({ client_id: 'acme', owner_member_id: 'priya' }),
+    ];
+    const clients = rollupByClient(rows, names, now);
+    expect(clients.map((c) => [c.clientName, c.pastReplyTime])).toEqual([['Globex', 1], ['Acme', 0]]);
+    const owners = rollupByOwner(rows, names.members, now);
+    expect(owners[0]).toMatchObject({ name: 'Ravi', pastReplyTime: 1, open: 2 });
+  });
+});

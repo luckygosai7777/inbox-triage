@@ -282,6 +282,7 @@ async function processMessages(
             gmail_message_id: parsed.gmailMessageId,
             gmail_thread_id: parsed.gmailThreadId,
             thread_key: parsed.threadKey,
+            source_sent_at: parsed.msg.sentAt.toISOString(),
             deadline: c.deadline?.toISOString() ?? null,
             deadline_phrase: c.deadlinePhrase,
             confidence: c.confidence,
