@@ -16,9 +16,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { logSafe } from '@/lib/api';
 import { encryptSecret } from '@/lib/crypto';
 import { env } from '@/lib/env';
-import { googleClient, isTeamsState, OAUTH_COOKIE, OAUTH_COOKIE_PATH, readAttempt } from '@/lib/oauth';
+import { forcedConsent, googleClient, isTeamsState, OAUTH_COOKIE, OAUTH_COOKIE_PATH, readAttempt } from '@/lib/oauth';
 import { adminClient, serverClient } from '@/lib/supabase';
-import { connectTeamMailbox, TeamsSignInError } from '@/lib/teams/connect';
+import { connectTeamMailbox, NeedsConsent, TeamsSignInError } from '@/lib/teams/connect';
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -72,8 +72,11 @@ export async function GET(request: NextRequest) {
         name: (data.user.user_metadata?.full_name as string) ?? '',
         idToken: tokens.id_token,
         refreshToken: tokens.refresh_token,
+        consentForced: forcedConsent(params.get('state')),
       });
     } catch (caught) {
+      // No refresh token and none stored: ask once more, this time with the consent screen.
+      if (caught instanceof NeedsConsent) return finish('/auth/google?for=teams&consent=1');
       if (caught instanceof TeamsSignInError) return fail(caught.message);
       console.error('[auth] connecting the team mailbox failed:', logSafe(caught));
       return fail('Your mailbox could not be connected. Please try again.');

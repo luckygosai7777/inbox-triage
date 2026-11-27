@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { authUrl, GOOGLE_SCOPES, isTeamsState, newAttempt, readAttempt, TEAMS_SCOPES } from '@/lib/oauth';
-import { hostedDomain } from '@/lib/teams/connect';
+import { authUrl, forcedConsent, GOOGLE_SCOPES, isTeamsState, newAttempt, readAttempt, TEAMS_SCOPES } from '@/lib/oauth';
+import { hostedDomain, tokenAction } from '@/lib/teams/connect';
 
 const jwt = (payload: object) =>
   `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`;
@@ -36,5 +36,30 @@ describe('the Teams sign-in flow', () => {
   it('leaves the personal flow on its own scopes', () => {
     const scope = new URL(authUrl('c', 'https://x.test', 's', 'v')).searchParams.get('scope');
     expect(scope).toBe(GOOGLE_SCOPES.join(' '));
+  });
+});
+
+describe('consent only when needed (admin-installed apps should not re-ask)', () => {
+  it('marks a forced-consent attempt, which is still a Teams attempt', () => {
+    const forced = newAttempt(true, true);
+    expect(isTeamsState(forced.state)).toBe(true);
+    expect(forcedConsent(forced.state)).toBe(true);
+    expect(forcedConsent(newAttempt(true).state)).toBe(false);
+    expect(readAttempt(forced.cookie, forced.state)).toBe(forced.verifier);
+  });
+
+  it('puts the chosen prompt in the URL; the personal flow keeps consent', () => {
+    const teams = new URL(authUrl('c', 'https://x.test', 's', 'v', TEAMS_SCOPES, 'select_account'));
+    expect(teams.searchParams.get('prompt')).toBe('select_account');
+    expect(teams.searchParams.get('access_type')).toBe('offline');
+    expect(new URL(authUrl('c', 'https://x.test', 's', 'v')).searchParams.get('prompt')).toBe('consent');
+  });
+
+  it('stores a new token, keeps a stored one, asks once, then gives up', () => {
+    expect(tokenAction(true, false, false)).toBe('store');
+    expect(tokenAction(true, true, true)).toBe('store');
+    expect(tokenAction(false, true, false)).toBe('keep');
+    expect(tokenAction(false, false, false)).toBe('ask_consent');
+    expect(tokenAction(false, false, true)).toBe('fail');
   });
 });

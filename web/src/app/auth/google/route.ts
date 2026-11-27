@@ -16,10 +16,21 @@ export async function GET(request: NextRequest) {
   }
   // ?for=teams connects a team mailbox (Owed for Teams), where it is switched on.
   const teams = config.TEAMS_ENABLED && request.nextUrl.searchParams.get('for') === 'teams';
+  // Teams does not force the consent screen: after a Workspace admin installs
+  // Owed, employees should not be asked again. The callback comes back here
+  // with consent=1 only if Google returned no refresh token and none is stored.
+  const consent = !teams || request.nextUrl.searchParams.get('consent') === '1';
 
-  const attempt = newAttempt(teams);
+  const attempt = newAttempt(teams, teams && consent);
   const response = NextResponse.redirect(
-    authUrl(config.GOOGLE_CLIENT_ID, origin, attempt.state, attempt.verifier, teams ? TEAMS_SCOPES : GOOGLE_SCOPES),
+    authUrl(
+      config.GOOGLE_CLIENT_ID,
+      origin,
+      attempt.state,
+      attempt.verifier,
+      teams ? TEAMS_SCOPES : GOOGLE_SCOPES,
+      consent ? 'consent' : 'select_account',
+    ),
   );
   response.cookies.set(OAUTH_COOKIE, attempt.cookie, {
     httpOnly: true,

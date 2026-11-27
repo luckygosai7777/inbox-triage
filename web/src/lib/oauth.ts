@@ -49,8 +49,12 @@ export const TEAMS_SCOPES = [
 
 // The flow rides in `state`, which the callback only trusts after matching it
 // against the httpOnly cookie, so it cannot be switched by a forged link.
+// `teamsc~` marks a Teams attempt that already forced the consent screen.
 const TEAMS_PREFIX = 'teams~';
-export const isTeamsState = (state: string | null) => Boolean(state?.startsWith(TEAMS_PREFIX));
+const TEAMS_CONSENT_PREFIX = 'teamsc~';
+export const isTeamsState = (state: string | null) =>
+  Boolean(state?.startsWith(TEAMS_PREFIX) || state?.startsWith(TEAMS_CONSENT_PREFIX));
+export const forcedConsent = (state: string | null) => Boolean(state?.startsWith(TEAMS_CONSENT_PREFIX));
 
 export const OAUTH_COOKIE = 'owed_oauth';
 // Scoped to the callback, the only route that needs to read it.
@@ -63,8 +67,9 @@ export const pkceChallenge = (verifier: string) =>
   createHash('sha256').update(verifier).digest('base64url');
 
 /** A fresh state + PKCE verifier, and the cookie value that carries them. */
-export function newAttempt(teams = false) {
-  const state = (teams ? TEAMS_PREFIX : '') + randomBytes(24).toString('base64url');
+export function newAttempt(teams = false, consent = false) {
+  const prefix = teams ? (consent ? TEAMS_CONSENT_PREFIX : TEAMS_PREFIX) : '';
+  const state = prefix + randomBytes(24).toString('base64url');
   const verifier = randomBytes(32).toString('base64url');
   return { state, verifier, cookie: `${state}.${verifier}` };
 }
@@ -89,6 +94,7 @@ export function authUrl(
   state: string,
   verifier: string,
   scopes = GOOGLE_SCOPES,
+  prompt: 'consent' | 'select_account' = 'consent',
 ): string {
   const params = new URLSearchParams({
     client_id: clientId,
@@ -96,7 +102,7 @@ export function authUrl(
     response_type: 'code',
     scope: scopes.join(' '),
     access_type: 'offline',
-    prompt: 'consent',
+    prompt,
     state,
     code_challenge: pkceChallenge(verifier),
     code_challenge_method: 'S256',

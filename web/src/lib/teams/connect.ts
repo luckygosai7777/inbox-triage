@@ -28,6 +28,23 @@ export function hostedDomain(idToken: string): string {
 }
 
 export class TeamsSignInError extends Error {}
+/** Google returned no refresh token and we hold none: retry once with prompt=consent. */
+export class NeedsConsent extends Error {}
+
+/**
+ * What to do with the refresh token from this sign-in. Teams sign-in doesn't
+ * force consent (an admin-installed app shouldn't re-ask employees), so Google
+ * may return none; a returning member's stored token keeps working.
+ */
+export function tokenAction(
+  newToken: boolean,
+  storedToken: boolean,
+  consentForced: boolean,
+): 'store' | 'keep' | 'ask_consent' | 'fail' {
+  if (newToken) return 'store';
+  if (storedToken) return 'keep';
+  return consentForced ? 'fail' : 'ask_consent';
+}
 
 export async function connectTeamMailbox(input: {
   userId: string;
@@ -35,6 +52,7 @@ export async function connectTeamMailbox(input: {
   name: string;
   idToken: string;
   refreshToken: string | null | undefined;
+  consentForced?: boolean;
 }): Promise<void> {
   const domain = hostedDomain(input.idToken);
   if (!domain) throw new TeamsSignInError('Owed for Teams needs a Google Workspace account, not a personal Gmail.');
@@ -76,8 +94,16 @@ export async function connectTeamMailbox(input: {
     .select('id')
     .single();
 
-  // prompt=consent returns a refresh token every time; without one there is nothing to sync with.
-  if (!input.refreshToken) throw new TeamsSignInError('Google did not grant offline access. Please try again.');
+  if (!input.refreshToken) {
+    const { data: box } = await db.from('mailboxes').select('id').eq('org_id', org.id).eq('email', email).maybeSingle();
+    const { data: stored } = box
+      ? await db.from('mailbox_tokens').select('mailbox_id').eq('mailbox_id', box.id).maybeSingle()
+      : { data: null };
+    const action = tokenAction(false, Boolean(stored), Boolean(input.consentForced));
+    if (action === 'keep') return; // a returning member: leave the mailbox and its sync state alone
+    if (action === 'ask_consent') throw new NeedsConsent();
+    throw new TeamsSignInError('Google did not grant offline access. Please try again.');
+  }
 
   const { data: mailbox } = await db
     .from('mailboxes')
