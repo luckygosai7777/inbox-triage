@@ -8,6 +8,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import Logo from './Logo';
+import { RowStamp } from './public/stamps';
+
 import { apiFetch } from '@/lib/http';
 
 type Row = {
@@ -97,8 +100,10 @@ export function TeamsNav({ current }: { current: 'mine' | 'clients' | 'owners' |
     ['admin', '/teams/admin', 'Admin'],
   ] as const;
   return (
-    <nav className="row wrap gap-8" aria-label="Owed for Teams" style={{ marginBottom: 20 }}>
-      <span className="h2" style={{ marginRight: 12 }}>Owed for Teams</span>
+    <nav className="row wrap gap-8" aria-label="Owed for Teams" style={{ marginBottom: 24, alignItems: 'center' }}>
+      <span className="row gap-8 h2" style={{ marginRight: 12, alignItems: 'center' }}>
+        <Logo size={26} withWordmark /> <span className="muted" style={{ fontWeight: 500 }}>for Teams</span>
+      </span>
       {tabs.map(([key, href, label]) => (
         <Link key={key} href={href} className={key === current ? 'btn btn-sm btn-primary' : 'btn btn-sm'} aria-current={key === current ? 'page' : undefined}>
           {label}
@@ -134,7 +139,9 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
   };
 
   return (
-    <article className="card card-pad" style={{ marginBottom: 10 }}>
+    <article className="ledger-slip">
+     <div className="ledger-row slip">
+      <div style={{ flex: 1, minWidth: 0 }}>
       <div className="row wrap gap-8" style={{ alignItems: 'baseline' }}>
         <span className="chip">{LABEL[row.direction]}</span>
         <strong>{row.summary}</strong>
@@ -174,7 +181,7 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
         {row.status === 'open' && (
           <span className="row gap-4">
             <label className="sr-only" htmlFor={`assign-${row.id}`}>Reassign to</label>
-            <select id={`assign-${row.id}`} value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className="small">
+            <select id={`assign-${row.id}`} value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className="input input-sm" style={{ width: 'auto' }}>
               <option value="">Reassign to…</option>
               {Object.entries(ledger.members)
                 .filter(([id]) => id !== row.owner_member_id)
@@ -220,13 +227,17 @@ function RowCard({ row, ledger, onChange }: { row: Row; ledger: Ledger; onChange
         </div>
       )}
       {note && <p className="tiny mt-4" role="status">{note}</p>}
+      </div>
+      {/* The deadline parser is the only source of a date; a low-confidence row gets the empty ring. */}
+      <RowStamp dueAt={row.confidence === 'high' ? row.deadline : null} late={due.late} />
+     </div>
     </article>
   );
 }
 
 function Rows({ rows, ledger, onChange }: { rows: Row[]; ledger: Ledger; onChange: () => void }) {
   if (!rows.length) return <p className="small muted">Nothing here.</p>;
-  return <>{rows.map((r) => <RowCard key={r.id} row={r} ledger={ledger} onChange={onChange} />)}</>;
+  return <div className="ledger-slips">{rows.map((r) => <RowCard key={r.id} row={r} ledger={ledger} onChange={onChange} />)}</div>;
 }
 
 function NotConnected({ message }: { message: string }) {
@@ -431,7 +442,7 @@ export function TeamsAdmin() {
     <Frame current="admin">
       <section className="card card-pad" style={{ marginBottom: 20 }}>
         <h2 className="h2">Members</h2>
-        <table className="compare mt-12" style={{ width: '100%' }}>
+        <table className="data-table mt-12">
           <thead>
             <tr><th>Person</th><th>Role</th><th>Mailbox</th><th /></tr>
           </thead>
@@ -445,6 +456,8 @@ export function TeamsAdmin() {
                     <label className="sr-only" htmlFor={`role-${m.id}`}>Role for {m.email}</label>
                     <select
                       id={`role-${m.id}`}
+                      className="input input-sm"
+                      style={{ width: 'auto' }}
                       value={m.role}
                       onChange={async (e) => {
                         setNote(await send('/api/teams/admin/members', 'PATCH', { id: m.id, role: e.target.value }));
@@ -485,7 +498,7 @@ export function TeamsAdmin() {
           }}
         >
           <label className="sr-only" htmlFor="invite">Invite by email</label>
-          <input id="invite" type="email" required placeholder={`name@${me.data?.org.primary_domain ?? 'company.com'}`} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input id="invite" className="input input-sm" style={{ width: 260 }} type="email" required placeholder={`name@${me.data?.org.primary_domain ?? 'company.com'}`} value={email} onChange={(e) => setEmail(e.target.value)} />
           <button className="btn btn-sm btn-primary" type="submit">Invite</button>
         </form>
         {note && <p className="tiny mt-8" role="status">{note}</p>}

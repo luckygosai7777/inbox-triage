@@ -124,6 +124,23 @@ export function Slip({ p, stamp, className }: { p: PromiseRow; stamp?: ReactNode
   );
 }
 
+/**
+ * A ledger row's stamp in the app (personal and Teams): a postmark for a date the parser confirmed,
+ * cancelled in red once late, or the empty ring. Pass `dueAt` only when the date is trusted.
+ */
+export function RowStamp({ dueAt, late }: { dueAt: string | null; late: boolean }) {
+  if (!dueAt) return <NoDate className="ledger-stamp" />;
+  const due = new Date(dueAt);
+  const day = due.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase();
+  const date = due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
+  return (
+    <span className="ledger-stamp is-dated">
+      <Postmark day={day} date={date} />
+      {late && <Cancelled drawn={1} className="ledger-cancel" />}
+    </span>
+  );
+}
+
 /** The stamp a slip wears: due postmark, cancelled when late, or the empty ring. */
 export function StampFor({ p, cancel }: { p: PromiseRow; cancel: MotionValue<number> | number }) {
   if (!p.day) return <NoDate className="tw:size-full tw:-rotate-6 tw:text-ink-faint" />;

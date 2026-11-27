@@ -695,11 +695,16 @@ a .card:hover,
 .toggle[aria-checked='true'] {
   background: var(--accent);
 }
+.toggle[aria-checked='true'] .toggle-knob {
+  transform: translateX(16px);
+}
 .toggle-knob {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--text-primary);
+  /* Ivory on both tracks: ink vanished against the navy "on" track. */
+  background: var(--bg-primary);
+  box-shadow: 0 1px 2px rgba(27, 24, 40, 0.25);
   transition: transform 120ms ease;
 }
 
@@ -1266,6 +1271,47 @@ a .card:hover,
   .ledger-stamp {
     width: 48px;
     height: 48px;
+  }
+}
+/* Plain data table (Teams admin): no ruled lines, rows separated by space and a light band. */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+  font-size: 14px;
+}
+.data-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding: 0 12px;
+}
+.data-table td {
+  background: var(--bg-primary);
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+.data-table td:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.data-table td:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+@media (max-width: 619px) {
+  .data-table thead {
+    display: none;
+  }
+  .data-table tr,
+  .data-table td {
+    display: block;
+  }
+  .data-table td {
+    border-radius: 0 !important;
+    padding: 6px 12px;
+  }
+  .data-table tr {
+    margin-bottom: 8px;
   }
 }
 .ledger-row:hover {
