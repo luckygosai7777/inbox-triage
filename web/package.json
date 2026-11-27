@@ -9,7 +9,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "eval": "vitest run --config vitest.eval.mts --reporter=verbose"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.65.0",
