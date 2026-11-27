@@ -1,4 +1,5 @@
 /** GET /api/teams/admin/audit — the org's whole audit log as CSV (admin). Read through RLS. */
+import { isDemo } from '@/lib/demo';
 import { NextResponse } from 'next/server';
 
 import { route } from '@/lib/api';
@@ -6,6 +7,7 @@ import { toCsv } from '@/lib/teams/admin';
 import { audit, memberFor, requireRole } from '@/lib/teams/context';
 
 export const GET = route(async ({ user, db }) => {
+    if (isDemo()) return new NextResponse('id,at,actor,action,target,details\r\n', { headers: { 'Content-Type': 'text/csv' } });
   const me = await memberFor(user.id);
   requireRole(me, 'admin');
   const [{ data: events }, { data: members }] = await Promise.all([

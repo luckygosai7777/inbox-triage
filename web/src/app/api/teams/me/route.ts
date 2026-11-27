@@ -1,8 +1,11 @@
 /** GET /api/teams/me — who I am in my org, my mailbox, and how much of the team is connected. */
+import { isDemo } from '@/lib/demo';
+import { demoMe } from '@/lib/teams/demo';
 import { route } from '@/lib/api';
 import { memberFor } from '@/lib/teams/context';
 
 export const GET = route(async ({ user, db }) => {
+    if (isDemo()) return demoMe();
   const me = await memberFor(user.id);
   const [{ data: org }, { data: mailboxes }, { data: members }] = await Promise.all([
     (db as any).from('orgs').select('id, name, primary_domain, extra_domains, settings').eq('id', me.org_id).single(),

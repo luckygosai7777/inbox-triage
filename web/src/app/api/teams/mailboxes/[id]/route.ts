@@ -3,6 +3,7 @@
  * DELETE /api/teams/mailboxes/:id — disconnect: revoke Google access and delete
  *        everything we hold from this mailbox. Owner or admin. Both logged.
  */
+import { isDemo } from '@/lib/demo';
 import { z } from 'zod';
 
 import { HttpError, route } from '@/lib/api';
@@ -12,6 +13,7 @@ import { teamAuth } from '@/lib/teams/sync';
 
 export const PATCH = route(
   async ({ user, db, input, params }) => {
+    if (isDemo()) return { ok: true, demo: true };
     const me = await memberFor(user.id);
     const { data } = await (db as any)
       .from('mailboxes')
@@ -26,6 +28,7 @@ export const PATCH = route(
 );
 
 export const DELETE = route(async ({ user, params }) => {
+    if (isDemo()) return { ok: true, demo: true };
   const me = await memberFor(user.id);
   const db = adminClient() as any;
   const { data: mailbox } = await db

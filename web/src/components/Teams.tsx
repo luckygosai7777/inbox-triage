@@ -516,7 +516,7 @@ function NumberField({ id, label, value, min, max, onChange }: {
   onChange: (v: number) => void;
 }) {
   return (
-    <div>
+    <div style={{ display: 'grid', gap: 4 }}>
       <label className="label" htmlFor={id}>{label}</label>
       <input id={id} className="input input-sm" style={{ width: 120 }} type="number" min={min} max={max} value={value}
         onChange={(e) => onChange(Number(e.target.value))} />
@@ -562,7 +562,7 @@ function OrgSettings({ initial, onSaved }: { initial: Partial<Settings>; onSaved
             onChange={(v) => set({ business_hours: [v, s.business_hours[1]] })} />
           <NumberField id="close" label="Day ends (hour)" value={s.business_hours[1]} min={1} max={24}
             onChange={(v) => set({ business_hours: [s.business_hours[0], v] })} />
-          <div>
+          <div style={{ display: 'grid', gap: 4 }}>
             <label className="label" htmlFor="tz">Timezone</label>
             <input id="tz" className="input input-sm" style={{ width: 180 }} value={s.timezone}
               onChange={(e) => set({ timezone: e.target.value })} />

@@ -3,6 +3,7 @@
  *       first connect their mailbox; their email must be on an org domain.
  * PATCH /api/teams/admin/members — change a member's role or remove them (admin).
  */
+import { isDemo } from '@/lib/demo';
 import { z } from 'zod';
 
 import { HttpError, route } from '@/lib/api';
@@ -14,6 +15,7 @@ const role = z.enum(['member', 'manager', 'admin']);
 
 export const POST = route(
   async ({ user, db, input }) => {
+    if (isDemo()) return { ok: true, demo: true };
     const me = await memberFor(user.id);
     requireRole(me, 'admin');
     const { data: org } = await (db as any).from('orgs').select('primary_domain, extra_domains').eq('id', me.org_id).single();
@@ -38,6 +40,7 @@ export const POST = route(
 
 export const PATCH = route(
   async ({ user, db, input }) => {
+    if (isDemo()) return { ok: true, demo: true };
     const me = await memberFor(user.id);
     requireRole(me, 'admin');
     const demoting = (input.role && input.role !== 'admin') || input.status === 'removed';

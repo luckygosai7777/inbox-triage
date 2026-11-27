@@ -5,6 +5,8 @@
  * rows, rows reassigned to me, and, for managers, rows from mailboxes whose
  * owners opted in. A manager looking at other people's rows is audit-logged.
  */
+import { isDemo } from '@/lib/demo';
+import { demoLedger } from '@/lib/teams/demo';
 import { route } from '@/lib/api';
 import { audit, memberFor } from '@/lib/teams/context';
 import { rollupByClient, rollupByOwner, type TeamRow } from '@/lib/teams/rollup';
@@ -13,6 +15,7 @@ import { replySettings, replyWait } from '@/lib/teams/sla';
 const bare = (messageId: string) => messageId.replace(/^<|>$/g, '');
 
 export const GET = route(async ({ user, db }) => {
+    if (isDemo()) return demoLedger();
   const me = await memberFor(user.id);
   const [{ data: rows }, { data: clients }, { data: members }, { data: mailboxes }, { data: org }] = await Promise.all([
     (db as any)

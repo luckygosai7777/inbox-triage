@@ -3,6 +3,7 @@
  * mailbox, threaded onto the source message. Never sends: gmail.compose's
  * drafts.create only. The person opens Gmail, reads it, and sends it there.
  */
+import { isDemo } from '@/lib/demo';
 import { google } from 'googleapis';
 import { z } from 'zod';
 
@@ -17,6 +18,7 @@ const schema = z.object({ body: z.string().trim().min(1).max(20_000) });
 
 export const POST = route(
   async ({ user, db, input, params }) => {
+    if (isDemo()) return { open: 'https://mail.google.com/mail/#drafts', demo: true };
     const me = await memberFor(user.id);
     // Read through RLS: if I can't see the row, I can't draft on it.
     const { data: row } = await (db as any)

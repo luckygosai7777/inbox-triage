@@ -8,6 +8,8 @@
  * Reads and writes go through the admin's own session, so RLS and the column
  * grants in 003_teams.sql enforce this, not just the role check here.
  */
+import { isDemo } from '@/lib/demo';
+import { demoAdmin } from '@/lib/teams/demo';
 import { z } from 'zod';
 
 import { HttpError, route } from '@/lib/api';
@@ -16,6 +18,7 @@ import { audit, memberFor, requireRole } from '@/lib/teams/context';
 import { teamAuth } from '@/lib/teams/sync';
 
 export const GET = route(async ({ user, db }) => {
+    if (isDemo()) return demoAdmin();
   const me = await memberFor(user.id);
   requireRole(me, 'admin');
   const [{ data: members }, { data: mailboxes }, { data: events }] = await Promise.all([
@@ -62,6 +65,7 @@ const schema = z.object({
 
 export const PATCH = route(
   async ({ user, db, input }) => {
+    if (isDemo()) return { ok: true, demo: true };
     const me = await memberFor(user.id);
     requireRole(me, 'admin');
     await (db as any).from('orgs').update(input).eq('id', me.org_id);
@@ -73,6 +77,7 @@ export const PATCH = route(
 
 export const DELETE = route(
   async ({ user, input }) => {
+    if (isDemo()) return { deleted: false, demo: true };
     const me = await memberFor(user.id);
     requireRole(me, 'admin');
     const db = adminClient() as any;
