@@ -14,6 +14,7 @@ import 'server-only';
 import { encryptSecret } from '@/lib/crypto';
 import { adminClient } from '@/lib/supabase';
 
+import { joinRefusal } from './admin';
 import { audit } from './context';
 
 /** The Workspace domain in a Google ID token, or '' for a consumer account. */
@@ -44,7 +45,7 @@ export async function connectTeamMailbox(input: {
 
   let { data: org } = await db
     .from('orgs')
-    .select('id')
+    .select('id, settings')
     .or(`primary_domain.eq.${domain},extra_domains.cs.{${domain}}`)
     .maybeSingle();
   let role: 'admin' | 'member' = 'member';
@@ -52,7 +53,7 @@ export async function connectTeamMailbox(input: {
     ({ data: org } = await db
       .from('orgs')
       .insert({ name: domain.split('.')[0], primary_domain: domain })
-      .select('id')
+      .select('id, settings')
       .single());
     role = 'admin';
   }
@@ -63,7 +64,8 @@ export async function connectTeamMailbox(input: {
     .eq('org_id', org.id)
     .eq('email', email)
     .maybeSingle();
-  if (existing?.status === 'removed') throw new TeamsSignInError('Your access to this team was removed by an admin.');
+  const refusal = joinRefusal(existing ?? null, org.settings);
+  if (refusal) throw new TeamsSignInError(refusal);
 
   const { data: member } = await db
     .from('members')

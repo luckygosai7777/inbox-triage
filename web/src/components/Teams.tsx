@@ -487,6 +487,133 @@ export function TeamsOwners() {
   );
 }
 
+type Settings = {
+  reply_hours: number;
+  business_hours: [number, number];
+  timezone: string;
+  backfill_days: number;
+  paused: boolean;
+  invite_only: boolean;
+  retention_days: number;
+};
+
+const SETTING_DEFAULTS: Settings = {
+  reply_hours: 24,
+  business_hours: [9, 18],
+  timezone: 'Asia/Kolkata',
+  backfill_days: 30,
+  paused: false,
+  invite_only: false,
+  retention_days: 0,
+};
+
+function NumberField({ id, label, value, min, max, onChange }: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <input id={id} className="input input-sm" style={{ width: 120 }} type="number" min={min} max={max} value={value}
+        onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
+  );
+}
+
+/** The org's switches. Every change is audit-logged by the API. */
+function OrgSettings({ initial, onSaved }: { initial: Partial<Settings>; onSaved: () => void }) {
+  const [s, setS] = useState<Settings>({ ...SETTING_DEFAULTS, ...initial });
+  const [note, setNote] = useState<string | null>(null);
+  const set = (patch: Partial<Settings>) => setS({ ...s, ...patch });
+  return (
+    <section className="card card-pad" style={{ marginBottom: 20 }}>
+      <h2 className="h2">Team settings</h2>
+      <form
+        className="mt-12"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const error = await send('/api/teams/admin', 'PATCH', { settings: s });
+          setNote(error ?? 'Saved.');
+          if (!error) onSaved();
+        }}
+      >
+        <div className="row gap-12" style={{ alignItems: 'flex-start' }}>
+          <button type="button" role="switch" aria-checked={!s.paused} aria-labelledby="reading-label" className="toggle"
+            onClick={() => set({ paused: !s.paused })}>
+            <span className="toggle-knob" />
+          </button>
+          <div>
+            <div id="reading-label" className="small" style={{ fontWeight: 600 }}>Owed reads the team’s mail</div>
+            <p className="tiny muted mt-4">Off pauses syncing for every mailbox. Rows already found stay until you delete them.</p>
+          </div>
+        </div>
+        <label className="row gap-8 small mt-16" style={{ alignItems: 'center' }}>
+          <input type="checkbox" checked={s.invite_only} onChange={(e) => set({ invite_only: e.target.checked })} />
+          Only people I invite can join (otherwise anyone on your Workspace domain can)
+        </label>
+        <div className="row wrap gap-12 mt-16" style={{ alignItems: 'flex-end' }}>
+          <NumberField id="reply" label="Reply time (business hours)" value={s.reply_hours} min={1} max={720}
+            onChange={(v) => set({ reply_hours: v })} />
+          <NumberField id="open" label="Day starts (hour)" value={s.business_hours[0]} min={0} max={23}
+            onChange={(v) => set({ business_hours: [v, s.business_hours[1]] })} />
+          <NumberField id="close" label="Day ends (hour)" value={s.business_hours[1]} min={1} max={24}
+            onChange={(v) => set({ business_hours: [s.business_hours[0], v] })} />
+          <div>
+            <label className="label" htmlFor="tz">Timezone</label>
+            <input id="tz" className="input input-sm" style={{ width: 180 }} value={s.timezone}
+              onChange={(e) => set({ timezone: e.target.value })} />
+          </div>
+        </div>
+        <div className="row wrap gap-12 mt-12" style={{ alignItems: 'flex-end' }}>
+          <NumberField id="backfill" label="Read back on connect (days)" value={s.backfill_days} min={1} max={180}
+            onChange={(v) => set({ backfill_days: v })} />
+          <NumberField id="retention" label="Delete data older than (days, 0 = keep)" value={s.retention_days} min={0}
+            max={3650} onChange={(v) => set({ retention_days: v })} />
+        </div>
+        <button className="btn btn-sm btn-primary mt-16" type="submit">Save settings</button>
+        {note && <p className="tiny mt-8" role="status">{note}</p>}
+      </form>
+    </section>
+  );
+}
+
+/** Delete everything the org has in Owed. Typing the domain is the confirmation. */
+function DeleteOrg({ domain }: { domain: string }) {
+  const [typed, setTyped] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <section className="card card-pad" style={{ marginTop: 20 }}>
+      <h2 className="h2">Delete all team data</h2>
+      <p className="tiny muted mt-4">
+        Revokes Owed’s Google access for every connected mailbox and deletes every row, client, member, setting and the
+        audit log. This cannot be undone. Gmail itself is untouched.
+      </p>
+      <form
+        className="row wrap gap-8 mt-12"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await apiFetch(`/api/teams/admin?confirm=${encodeURIComponent(typed)}`, { method: 'DELETE' });
+          if (r.ok) window.location.href = '/teams';
+          else setNote(r.error);
+        }}
+      >
+        <label className="sr-only" htmlFor="confirm-domain">Type {domain} to confirm</label>
+        <input id="confirm-domain" className="input input-sm" style={{ width: 220 }} placeholder={`Type ${domain}`}
+          value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        <button className="btn btn-sm" type="submit" disabled={typed.trim().toLowerCase() !== domain}
+          style={{ color: 'var(--danger)' }}>
+          Delete everything
+        </button>
+      </form>
+      {note && <p className="tiny mt-8" role="status">{note}</p>}
+    </section>
+  );
+}
+
 type Admin = {
   members: { id: string; email: string; name: string; role: string; status: string }[];
   mailboxes: { id: string; member_id: string | null; email: string; sync_status: string; visible_to_managers: boolean }[];
@@ -569,8 +696,13 @@ export function TeamsAdmin() {
         {note && <p className="tiny mt-8" role="status">{note}</p>}
       </section>
 
+      {me.data && <OrgSettings key={JSON.stringify(me.data.org.settings)} initial={me.data.org.settings} onSaved={me.reload} />}
+
       <section className="card card-pad">
-        <h2 className="h2">Audit log</h2>
+        <div className="row wrap gap-8" style={{ alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <h2 className="h2">Audit log</h2>
+          <a className="btn btn-sm" href="/api/teams/admin/audit">Download as CSV</a>
+        </div>
         <p className="tiny muted mt-4">Append-only. Shows who looked at, moved or drafted on rows, and every connection or setting change.</p>
         <ul className="small mt-12" style={{ paddingLeft: 18 }}>
           {admin.data?.events.map((e) => (
@@ -580,6 +712,8 @@ export function TeamsAdmin() {
           ))}
         </ul>
       </section>
+
+      {me.data && <DeleteOrg domain={me.data.org.primary_domain} />}
     </Frame>
   );
 }

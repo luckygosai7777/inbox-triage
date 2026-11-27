@@ -15,6 +15,12 @@ update public.ledger_rows r
 create index if not exists ledger_rows_sent_idx on public.ledger_rows (org_id, source_sent_at);
 create index if not exists thread_messages_sent_idx on public.thread_messages (org_id, sent_at);
 
+-- Exporting the audit log is itself an audited action.
+alter table public.audit_events drop constraint if exists audit_events_action_check;
+alter table public.audit_events add constraint audit_events_action_check check (action in (
+  'row_viewed', 'row_reassigned', 'draft_created', 'mailbox_connected',
+  'mailbox_disconnected', 'settings_changed', 'data_deleted', 'audit_exported'));
+
 -- New org settings live in orgs.settings (jsonb) and need no column:
 --   paused          boolean  stop syncing every mailbox in the org
 --   invite_only     boolean  only invited addresses may join on sign-in

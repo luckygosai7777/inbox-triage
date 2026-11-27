@@ -21,6 +21,8 @@ import { env } from '@/lib/env';
 import * as parsing from '@/lib/parsing';
 import { adminClient } from '@/lib/supabase';
 
+import { backfillDays, retentionCutoff, type OrgSettings } from './admin';
+import { audit } from './context';
 import { isInternal } from './clients';
 import { rowsFromMessage, type TeamMessage } from './extract';
 import { answeredSince, threadHeaders, threadKey } from './threads';
@@ -116,7 +118,11 @@ export async function teamAuth(mailboxId: string) {
   return auth;
 }
 
-export type MailboxSyncResult = { status: 'locked' | 'ok' | 'backfilling' | 'error'; messages: number; rows: number };
+export type MailboxSyncResult = {
+  status: 'locked' | 'paused' | 'ok' | 'backfilling' | 'error';
+  messages: number;
+  rows: number;
+};
 
 const LOCK_MS = 5 * 60_000;
 
@@ -145,6 +151,11 @@ export async function syncTeamMailbox(mailboxId: string, budgetMs = 45_000): Pro
       .eq('id', mailbox.org_id)
       .single();
     if (!org) throw new Error('mailbox has no org');
+    if (org.settings?.paused) {
+      // The admin switched Owed off for the whole org: read nothing.
+      await db.from('mailboxes').update({ sync_locked_until: null }).eq('id', mailbox.id);
+      return { status: 'paused', messages: 0, rows: 0 };
+    }
     const domains: string[] = [org.primary_domain, ...(org.extra_domains ?? [])];
     const gmail = google.gmail({ version: 'v1', auth: await teamAuth(mailbox.id) });
     const outOfTime = () => Date.now() - started > budgetMs;
@@ -156,7 +167,7 @@ export async function syncTeamMailbox(mailboxId: string, budgetMs = 45_000): Pro
         const { data: profile } = await withBackoff(() => gmail.users.getProfile({ userId: 'me' }));
         update.history_id = profile.historyId;
       }
-      const days = Number(org.settings?.backfill_days ?? 30);
+      const days = backfillDays(org.settings);
       let pageToken: string | undefined = mailbox.backfill_page_token ?? undefined;
       do {
         const { data }: any = await withBackoff(() =>
@@ -327,4 +338,28 @@ async function closeAnsweredAsks(db: any, orgId: string, threadKeys: string[]): 
     .filter((a: any) => answeredSince(byThread.get(a.thread_key) ?? [], sentAt.get(a.source_message_id)!))
     .map((a: any) => a.id);
   if (done.length) await db.from('ledger_rows').update({ status: 'done' }).in('id', done);
+}
+
+/**
+ * The org's retention setting: delete rows and thread metadata whose email is
+ * older than the window. Logged (counts only) when anything went.
+ */
+export async function applyRetention(org: { id: string; settings: Partial<OrgSettings> | null }, now = new Date()) {
+  const cutoff = retentionCutoff(org.settings, now);
+  if (!cutoff) return 0;
+  const db = adminClient() as any;
+  const before = cutoff.toISOString();
+  const [sent, unsent, meta] = await Promise.all([
+    db.from('ledger_rows').delete({ count: 'exact' }).eq('org_id', org.id).lt('source_sent_at', before),
+    // Rows from before 004 may lack source_sent_at; their insert time is the best we have.
+    db.from('ledger_rows').delete({ count: 'exact' }).eq('org_id', org.id).is('source_sent_at', null).lt('created_at', before),
+    db.from('thread_messages').delete({ count: 'exact' }).eq('org_id', org.id).lt('sent_at', before),
+  ]);
+  for (const r of [sent, unsent, meta]) if (r.error) console.error('[teams-retention]', org.id, r.error.message);
+  const rows = (sent.count ?? 0) + (unsent.count ?? 0);
+  const deleted = rows + (meta.count ?? 0);
+  if (deleted) {
+    await audit(org.id, null, 'data_deleted', 'retention', { rows, threadMessages: meta.count ?? 0, before });
+  }
+  return deleted;
 }

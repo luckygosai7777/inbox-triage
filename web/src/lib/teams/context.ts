@@ -39,7 +39,8 @@ export type AuditAction =
   | 'mailbox_connected'
   | 'mailbox_disconnected'
   | 'settings_changed'
-  | 'data_deleted';
+  | 'data_deleted'
+  | 'audit_exported';
 
 /** Never put mail content in metadata: ids and field names only. */
 export async function audit(

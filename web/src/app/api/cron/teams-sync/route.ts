@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { cronForbidden } from '@/lib/cron';
 import { env } from '@/lib/env';
 import { adminClient } from '@/lib/supabase';
-import { syncTeamMailbox } from '@/lib/teams/sync';
+import { applyRetention, syncTeamMailbox } from '@/lib/teams/sync';
 
 export const maxDuration = 60;
 const BUDGET_MS = 50_000;
@@ -20,6 +20,11 @@ export async function GET(request: NextRequest) {
   if (!env().TEAMS_ENABLED) return NextResponse.json({ skipped: 'teams disabled' }, { status: 404 });
 
   const started = Date.now();
+  // Retention first: a few indexed deletes per org, and it must run even when no mailbox needs syncing.
+  const { data: orgs } = await (adminClient() as any).from('orgs').select('id, settings');
+  let retained = 0;
+  for (const org of orgs ?? []) retained += await applyRetention(org);
+
   const { data: mailboxes } = await (adminClient() as any)
     .from('mailboxes')
     .select('id')
@@ -33,5 +38,5 @@ export async function GET(request: NextRequest) {
     if (left < 8_000) break;
     results[id] = await syncTeamMailbox(id, left - 5_000);
   }
-  return NextResponse.json({ synced: Object.keys(results).length, results });
+  return NextResponse.json({ synced: Object.keys(results).length, deleted: retained, results });
 }
